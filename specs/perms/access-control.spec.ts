@@ -2,7 +2,7 @@ import { test, expect } from '../_fixtures/auth.fixture';
 import { login, TEST_USER_2 } from '../_utils/auth';
 import { ENABLED_BACKENDS } from '../_data/storage-backends';
 import { seedWarehouseWithNamespace } from '../_utils/warehouse';
-import { openLoqeAndAttach, createTableViaLoqe, loqeReadTable } from '../_utils/loqe';
+import { openSqlAndAttach, createTableViaSql, sqlReadTable } from '../_utils/sql';
 import { grantTableRead, revokeTableRead } from '../_utils/permissions';
 import { grantAnnaTableReadCedar, resetCedarPolicy } from '../_utils/cedar';
 
@@ -17,7 +17,7 @@ const ANNA_BASE_URL =
 
 // Permission ENFORCEMENT via a real data read — the whole point of authz. A
 // non-admin (anna) must be DENIED reading a table until the admin (peter) grants
-// her access, then ALLOWED. The read is a LoQE (DuckDB-WASM) SELECT against the
+// her access, then ALLOWED. The read is a SQL (DuckDB-WASM) SELECT against the
 // table peter creates. FGA only here — Cedar grants work differently (a policy
 // edit), covered separately (@cedar). No authz ⇒ no gate, so not tagged @authn.
 //
@@ -61,7 +61,7 @@ test.describe('access control @authz', () => {
     test.setTimeout(300000);
     const tbl = 'demo_tbl';
 
-    // 1 · peter seeds a warehouse + namespace + table (LoQE create round-trip).
+    // 1 · peter seeds a warehouse + namespace + table (SQL create round-trip).
     //
     // Per-browser warehouse. Grants are backend state and this spec never
     // revokes them (unlike the Cedar block below, which resets in
@@ -75,8 +75,8 @@ test.describe('access control @authz', () => {
       'demo_ns',
       browser.browserType().name(),
     );
-    await openLoqeAndAttach(page, wh, ns);
-    await createTableViaLoqe(page, wh, ns, tbl);
+    await openSqlAndAttach(page, wh, ns);
+    await createTableViaSql(page, wh, ns, tbl);
     seeded = { wh, ns, tbl };
 
     // 2 · anna (no grants) is DENIED — she can't even see the warehouse to attach
@@ -91,7 +91,7 @@ test.describe('access control @authz', () => {
     // eslint-disable-next-line @typescript-eslint/no-floating-promises
     test.info().attach; // (no-op, keeps the comment anchored to the flow below)
 
-    const before = await loqeReadTable(annaDenied, wh, ns, tbl, 2);
+    const before = await sqlReadTable(annaDenied, wh, ns, tbl, 2);
     expect(before.warehouseVisible, 'anna should NOT see the warehouse before any grant').toBeFalsy();
     expect(before.errored, 'anna SELECT should fail before any grant').toBeTruthy();
     await denyCtx.close();
@@ -105,7 +105,7 @@ test.describe('access control @authz', () => {
     const okCtx = await browser.newContext({ baseURL: ANNA_BASE_URL });
     const annaAllowed = await okCtx.newPage();
     await login(annaAllowed, TEST_USER_2);
-    const after = await loqeReadTable(annaAllowed, wh, ns, tbl, 4);
+    const after = await sqlReadTable(annaAllowed, wh, ns, tbl, 4);
     expect(after.warehouseVisible, 'anna should see the warehouse after the grant').toBeTruthy();
     expect(after.errored, `anna SELECT should succeed after the grant (got: ${after.errorText})`).toBeFalsy();
     expect(after.value).toContain('1');
@@ -140,14 +140,14 @@ test.describe('access control (cedar) @cedar', () => {
 
     // 1 · peter (admin via base policy) seeds warehouse + namespace + table.
     const { wh, ns } = await seedWarehouseWithNamespace(page, deep!);
-    await openLoqeAndAttach(page, wh, ns);
-    await createTableViaLoqe(page, wh, ns, tbl);
+    await openSqlAndAttach(page, wh, ns);
+    await createTableViaSql(page, wh, ns, tbl);
 
     // 2 · anna is DENIED (base policy grants her nothing).
     const denyCtx = await browser.newContext({ baseURL: ANNA_BASE_URL });
     const annaDenied = await denyCtx.newPage();
     await login(annaDenied, TEST_USER_2);
-    const before = await loqeReadTable(annaDenied, wh, ns, tbl, 2);
+    const before = await sqlReadTable(annaDenied, wh, ns, tbl, 2);
     expect(before.warehouseVisible, 'anna should NOT see the warehouse before the policy grant').toBeFalsy();
     expect(before.errored, 'anna SELECT should fail before the policy grant').toBeTruthy();
     await denyCtx.close();
@@ -161,7 +161,7 @@ test.describe('access control (cedar) @cedar', () => {
     const okCtx = await browser.newContext({ baseURL: ANNA_BASE_URL });
     const annaAllowed = await okCtx.newPage();
     await login(annaAllowed, TEST_USER_2);
-    const after = await loqeReadTable(annaAllowed, wh, ns, tbl, 5);
+    const after = await sqlReadTable(annaAllowed, wh, ns, tbl, 5);
     expect(after.warehouseVisible, 'anna should see the warehouse after the policy grant').toBeTruthy();
     expect(after.errored, `anna SELECT should succeed after the policy grant (got: ${after.errorText})`).toBeFalsy();
     expect(after.value).toContain('1');

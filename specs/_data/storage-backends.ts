@@ -105,7 +105,7 @@ async function fillS3Compat(scope: Locator, ctx?: { warehouse: string }) {
   }
 
   // Deep flows (docker matrix, S3_LOCAL_DEEP=1) need STS-vended creds so the browser
-  // LoQE write succeeds — plain access-key vending 404s the write (same failure mode
+  // SQL write succeeds — plain access-key vending 404s the write (same failure mode
   // as AWS). Silo serves AssumeRole from the same endpoint and derives the session
   // from the calling key, so there is no role to name. Pass S3_LOCAL_STS_ROLE_ARN
   // only if a deployment actually wants one.
@@ -122,11 +122,11 @@ export const STORAGE_BACKENDS: StorageBackend[] = [
     // LAN-IP endpoint so it's reachable from both browser and container. Opt out
     // with S3_LOCAL_ENABLE=0.
     enabled: process.env.S3_LOCAL_ENABLE !== '0',
-    // Deep flows (browser open→namespace→table→LoQE read/write) need the bucket
+    // Deep flows (browser open→namespace→table→SQL read/write) need the bucket
     // reachable from the browser WITH write-CORS. Off by default (npm matrix: the
     // shipped bucket-init sets wildcard CORS, but we keep the historical create+verify
     // behavior). The docker matrix (served-UI) sets S3_LOCAL_DEEP=1 to turn it ON so
-    // LoQE + access-control actually run against the pushed image, fully local (no AWS).
+    // SQL + access-control actually run against the pushed image, fully local (no AWS).
     deepFlows: env.S3_LOCAL_DEEP === '1',
     fill: fillS3Compat,
   },
@@ -153,7 +153,7 @@ export const STORAGE_BACKENDS: StorageBackend[] = [
       }
 
       // Client access is ONE exclusive choice now — remote signing and STS are no
-      // longer two independent switches. LoQE writes from the browser need vended
+      // longer two independent switches. SQL writes from the browser need vended
       // credentials, so pick STS; without it the vended access-key creds write to
       // the bucket root and the browser write 404s.
       if (env.AWS_STS_ROLE_ARN) {

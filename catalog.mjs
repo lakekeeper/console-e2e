@@ -76,7 +76,7 @@ const SPEC_ORDER = [
   'flows/nav-tree-refresh',
   'flows/namespace-contents',
   'flows/warehouse-settings',
-  'flows/loqe',
+  'flows/sql',
   'flows/warehouse',
   'flows/role',
   'flows/governance-tags',

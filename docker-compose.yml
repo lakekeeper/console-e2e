@@ -53,7 +53,7 @@ services:
 
   # S3-compatible object storage for warehouse tests (Silo, a maintained fork of
   # MinIO). Reached by lakekeeper at http://silo:9000 over the compose network;
-  # the browser/LoQE use the host LAN IP that run.mjs injects.
+  # the browser/SQL use the host LAN IP that run.mjs injects.
   #
   # Silo serves the S3 API and the STS AssumeRole endpoint from one process with
   # no IAM config — the warehouse points `sts-endpoint` at the same URL and needs
@@ -65,7 +65,7 @@ services:
     environment:
       MINIO_ROOT_USER: lakekeeper
       MINIO_ROOT_PASSWORD: lakekeeper-secret
-      # LoQE reads and writes this bucket straight from the browser, so the S3
+      # SQL reads and writes this bucket straight from the browser, so the S3
       # API has to answer cross-origin. Server-wide here, which replaces the
       # per-bucket CORS rule bucket-init used to PUT.
       #
@@ -87,7 +87,7 @@ services:
       # Host port is configurable (run.mjs sets S3_LOCAL_HOST_PORT, default 8334)
       # so the e2e coexists with anything already holding :9000. The container
       # always listens on 9000; the warehouse endpoint uses host LAN IP + this.
-      - "${S3_LOCAL_HOST_PORT:-8334}:9000" # S3 API (browser/LoQE)
+      - "${S3_LOCAL_HOST_PORT:-8334}:9000" # S3 API (browser/SQL)
       # The same S3 API on a port browsers refuse to connect to (Fetch standard's
       # bad-ports list). lakekeeper reaches it via the host LAN IP, the browser
       # does not — which is the asymmetry specs/storage/reachability.spec.ts needs

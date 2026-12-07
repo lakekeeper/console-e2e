@@ -22,7 +22,7 @@ const ANNA_BASE_URL =
 
 // Governance Tags (project vocabulary + entity attachments). Needs a warehouse to
 // attach to, so — like warehouse-lifecycle.spec.ts — this does NOT run @noauth
-// (no storage backend is exercised there). Table/column-level tags and the LoQE
+// (no storage backend is exercised there). Table/column-level tags and the SQL
 // data-write path are intentionally out of scope for this first pass: they'd tie
 // tag coverage to storage-backend/CORS availability for no extra assurance, since
 // the same attach/detach code path is already proven here at warehouse + namespace

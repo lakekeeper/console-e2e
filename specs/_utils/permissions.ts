@@ -127,7 +127,7 @@ export async function grantTableRead(
   tbl: string,
   username: string,
 ) {
-  // 1 · warehouse level — without it the warehouse is invisible in the nav/LoQE tree.
+  // 1 · warehouse level — without it the warehouse is invisible in the nav/SQL tree.
   await openWarehouse(page, wh);
   await mustSelectTab(page, /^grants$/i, 'warehouse');
   await grantOnCurrentPanel(page, username, ['describe']);

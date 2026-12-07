@@ -13,7 +13,7 @@ DASHBOARD.html
 coverage/
 monocart-report/
 *.log
-loqe-debug.png
+sql-debug.png
 TEST-CATALOG.md
 .raw/
 modes/.generated-*.env
