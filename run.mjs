@@ -96,11 +96,11 @@ const has = (name) => args.includes(name);
 // we don't split by app or filter by APP_MODES. Playwright reads SERVED_UI too
 // (skips its webServer, points baseURL at :8181).
 const servedUI = env.SERVED_UI === '1';
-// Docker matrix drives the full local LoQE read/write flow against Silo (STS +
+// Docker matrix drives the full local SQL read/write flow against Silo (STS +
 // wildcard CORS make it browser-usable, no AWS). Turn its deep flows on here so
 // storage-backends.ts flips deepFlows for the local S3 backend — the npm matrix,
 // which never sets this, keeps its historical create+verify behavior.
-// Silo carries the deep flows (browser LoQE read/write) in EVERY run, not just
+// Silo carries the deep flows (browser SQL read/write) in EVERY run, not just
 // the docker matrix: it has wildcard CORS and vends STS credentials, so the
 // specs that need a browser-writable warehouse no longer reach for AWS. Set
 // S3_LOCAL_DEEP=0 to opt out.
@@ -524,7 +524,7 @@ for (const app of apps) {
       // Skip when filtering (--grep) or via NO_CROSS_BROWSER=1.
       if (!env.NO_CROSS_BROWSER && !env.BROWSER_ONLY) {
         // firefox: FULL parity with chromium — runs the whole mode suite every
-        // combo (LoQE/DuckDB-WASM works headless in firefox).
+        // combo (SQL/DuckDB-WASM works headless in firefox).
         await resetBackend(stackEnv, mode);
         buildDashboard({ RUN_IN_PROGRESS: '1', RUN_CURRENT: `${app}·${mode}·firefox` });
         const ff = await runPlaywright(app, mode, 'firefox');

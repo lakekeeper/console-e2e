@@ -21,7 +21,7 @@ browser**. Read [README.md](README.md) first for the user-facing overview.
   launches the app on `APP_PORT`. A **second `:3002` webServer** starts only in
   `authn` (for the CORS test). `reuseExistingServer:false` + `--strictPort`.
 - **`specs/`** — `_data/` (storage backends), `_fixtures/` (auth + coverage),
-  `_utils/` (login, warehouse, loqe, permissions, cedar, app helpers), and the
+  `_utils/` (login, warehouse, sqlEngine, permissions, cedar, app helpers), and the
   journeys by area.
 - **`dashboard.mjs` / `catalog.mjs`** — build `DASHBOARD.html` / `TEST-CATALOG`.
   `reporters/current.mjs` writes `results/current.json` (live test name for the
@@ -44,7 +44,7 @@ browser**. Read [README.md](README.md) first for the user-facing overview.
 - **Fixtures**: use `bootstrappedPage` (logged in + server bootstrapped, peter) from
   `_fixtures/auth.fixture.ts`. A second user `anna` (non-admin) is `TEST_USER_2`.
 - **Helpers, not inline flows**: warehouse create/open/namespace → `_utils/warehouse.ts`;
-  LoQE attach/exec/create+read → `_utils/loqe.ts`; grants → `_utils/permissions.ts`
+  SQL attach/exec/create+read → `_utils/sql.ts`; grants → `_utils/permissions.ts`
   (FGA UI) / `_utils/cedar.ts` (policy file); recover from the false offline page →
   `_utils/app.ts`. Seeding helpers are **idempotent** (combos share backend state).
 - **Robust selectors**: prefer `getByRole`/`getByText`. The Vuetify Permissions v-tab
@@ -118,14 +118,14 @@ a per-browser warehouse instead.
 
 - **podman, not docker** — `docker` is a shell alias invisible to `spawn`; `run.mjs`
   uses `podman compose`.
-- **App must run on `:3001`** — the AWS demo bucket's CORS allows that origin; LoQE
+- **App must run on `:3001`** — the AWS demo bucket's CORS allows that origin; SQL
   browser→S3 reads/writes fail on any other port. `--strictPort` enforces it.
-- **AWS LoQE writes need an STS-enabled warehouse** (`sts-enabled` + `sts-role-arn` +
+- **AWS SQL writes need an STS-enabled warehouse** (`sts-enabled` + `sts-role-arn` +
   key-prefix). Plain access-key creds write to the bucket root and 404. A green
   `CREATE` is not proof — assert the read-back.
 - **Split-horizon Silo** — single host-LAN-IP endpoint for browser + container.
 - **CORS error wording is browser-specific** — chromium says "…CORS/404", firefox says
-  "Cannot read N bytes from memory buffer". `console-components` LoQEEngine maps both
+  "Cannot read N bytes from memory buffer". `console-components` SqlEngine maps both
   to a friendly message; the CORS test asserts the friendly message (don't tighten to
   a chromium-only string).
 - **Multi-statement SQL** makes one result tab per statement — run one statement at a

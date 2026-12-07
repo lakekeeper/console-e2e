@@ -7,7 +7,7 @@ import {
   openWarehouseSettings,
   selectStorageProviderTab,
 } from '../_utils/warehouse';
-import { openLoqeAndAttach, createTableViaLoqe } from '../_utils/loqe';
+import { openSqlAndAttach, createTableViaSql } from '../_utils/sql';
 import { gotoReady } from '../_utils/app';
 import type { Locator } from '@playwright/test';
 import type { StorageBackend } from '../_data/storage-backends';
@@ -102,7 +102,7 @@ test.describe('storage reachability @authn', () => {
     // Per-browser warehouse. This spec deliberately leaves the warehouse with a
     // browser-unreachable endpoint, and createWarehouse is idempotent — so the
     // second browser reused chromium's already-blocked warehouse and failed
-    // writing its data ("LoQE create failed"), which looked like a Firefox CORS
+    // writing its data ("SQL create failed"), which looked like a Firefox CORS
     // limitation but was just run order.
     const wh = await createWarehouse(page, backend, browser.browserType().name());
     await openWarehouse(page, wh);
@@ -116,11 +116,11 @@ test.describe('storage reachability @authn', () => {
     //
     // Which means the warehouse cannot start out blocked — writing uses the
     // same endpoint the browser is meant to be unable to reach. So: create it
-    // pointing at the WORKING endpoint, write through LoQE, then move the
+    // pointing at the WORKING endpoint, write through SQL, then move the
     // endpoint to the blocked port. `lockLocation` only freezes Bucket and
     // Location, so Endpoint stays editable after create.
-    await openLoqeAndAttach(page, wh, ns);
-    await createTableViaLoqe(page, wh, ns, 'badport_tbl');
+    await openSqlAndAttach(page, wh, ns);
+    await createTableViaSql(page, wh, ns, 'badport_tbl');
 
     await test.step('move the endpoint to the browser-blocked port', async () => {
       await openWarehouse(page, wh);
@@ -176,7 +176,7 @@ test.describe('storage reachability @authn', () => {
     expect(filesText).toContain(badPort);
     expect(filesText).not.toMatch(/cors/i);
 
-    // Preview: the same verdict, reached through LoQE rather than the explorer.
+    // Preview: the same verdict, reached through SQL rather than the explorer.
     await gotoReady(page, tableUrl('preview'));
     const previewAlert = page.locator('.v-alert').first();
     await expect(previewAlert).toBeVisible({ timeout: 120000 });

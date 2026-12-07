@@ -48,10 +48,10 @@ Each spec is a realistic user flow, not a unit test (see [`specs/`](specs/)):
 | `bootstrap/` | first-run server bootstrap (the stepper) |
 | `auth/login`, `auth/logout`, `auth/noauth-access` | the auth lifecycle per mode |
 | `flows/warehouse-lifecycle` | create warehouse → see it in the tree → open it → add a namespace (one journey **per storage backend**) |
-| `flows/loqe` | the in-browser **DuckDB-WASM** engine: initializes, then **creates + queries an Iceberg table** end to end (writes parquet to S3 from the browser, reads `1` back) |
+| `flows/sql` | the in-browser **DuckDB-WASM** engine: initializes, then **creates + queries an Iceberg table** end to end (writes parquet to S3 from the browser, reads `1` back) |
 | `flows/role` | role CRUD (authz/cedar) |
 | `perms/access-control` | **permission enforcement**: a non-admin (`anna`) is *denied* reading a table until an admin (`peter`) grants her — via the **Permissions UI** (OpenFGA) or a **policy edit** (Cedar) |
-| `storage/cors` | the storage-CORS gate: a real LoQE `SELECT *` **works on `:3001`** (the bucket's allowed origin) but is **blocked on `:3002`** — with screenshots/video of the in-app error |
+| `storage/cors` | the storage-CORS gate: a real SQL `SELECT *` **works on `:3001`** (the bucket's allowed origin) but is **blocked on `:3002`** — with screenshots/video of the in-app error |
 | `smoke/route-smoke` | major routes render (the cross-browser smoke subset, tagged `@smoke`) |
 
 Component **unit tests** (Vitest, in the component repos) run once per matrix and
@@ -169,8 +169,8 @@ same origin as its API. This validates the release artifact end-to-end, not loca
 - **No npm server**: `SERVED_UI=1` points Playwright's `baseURL` at `:8181`; the pre-built
   image is configured via `LAKEKEEPER__UI__*` (no `VITE_*`). Needs the license key.
 - **Silo only, fully local (no AWS)**: cloud backends are disabled; the local
-  Silo warehouse vends short-lived creds via **STS** so the in-browser LoQE
-  write/read round-trip works. `S3_LOCAL_DEEP=1` turns on the deep flows (LoQE +
+  Silo warehouse vends short-lived creds via **STS** so the in-browser SQL
+  write/read round-trip works. `S3_LOCAL_DEEP=1` turns on the deep flows (SQL +
   access-control) for it; wildcard bucket CORS makes the `:3002` CORS-negative test moot.
 - **Split-horizon**: the warehouse endpoint is the **host LAN IP** (`run.mjs` auto-detects
   it) so it resolves from *both* the lakekeeper container and the host browser.
@@ -193,7 +193,7 @@ Two files, both git-ignored:
 **`.env`** — non-secret: image tags, host paths to the sibling repos, `APP_PORT`,
 test usernames. Key values:
 - `APP_PORT=3001` — run the apps on `:3001`. The AWS demo bucket's CORS allows that
-  origin, so the in-browser LoQE Iceberg reads/writes pass. A different port breaks
+  origin, so the in-browser SQL Iceberg reads/writes pass. A different port breaks
   storage CORS (the `storage/cors` test proves `:3002` is blocked).
 - `CEDAR_POLICY_DIR=./cedar` — a **self-contained** policy dir shipped in this repo.
   The Cedar access-control test mutates `policies.cedar` live; don't point this at a
@@ -208,7 +208,7 @@ backend only runs when its creds are present. ⚠️ Use throwaway, least-privil
 
 ## Storage backends
 
-The warehouse + LoQE journeys run **per enabled backend** (see
+The warehouse + SQL journeys run **per enabled backend** (see
 [`specs/_data/storage-backends.ts`](specs/_data/storage-backends.ts)):
 
 - **Silo** — a local S3 (a maintained MinIO fork), started by the stack; always on.
@@ -237,8 +237,8 @@ stack). Reachable from both the
   `run.mjs` to solve the [split-horizon](#split-horizon) problem). Create+verify only
   (no deep browser flows by default).
 - **AWS S3** — enabled when `AWS_*` creds are set; runs the **deep flows** (open
-  detail, LoQE table create/read). Requires an **STS-enabled** warehouse + a bucket
-  CORS that allows `http://localhost:3001` — see [LoQE & CORS](#loqe--storage-cors).
+  detail, SQL table create/read). Requires an **STS-enabled** warehouse + a bucket
+  CORS that allows `http://localhost:3001` — see [SQL & CORS](#sql--storage-cors).
 - **R2 / ADLS / OneLake / GCS** — enabled when their creds are set; otherwise skipped.
 
 ---
@@ -287,7 +287,7 @@ standalone `docker-compose` binary targets the wrong socket. `run.mjs` drives
 `podman compose` so it wires podman's own socket. Override with `COMPOSE_BIN` /
 `COMPOSE_SUBCMD` for a real docker install.
 
-#### LoQE & storage CORS
+#### SQL & storage CORS
 The in-browser DuckDB-WASM engine reads/writes Iceberg data **straight from the
 browser to S3**. That only works when (a) the app origin is **`:3001`** and the
 bucket's CORS allows it, and (b) for AWS, the warehouse is **STS-enabled** (plain
@@ -313,7 +313,7 @@ real console-components bug worth fixing (the request interceptor should not att
 "address already in use"). If a run dies mid-combo, `just test-down` cleans up.
 
 #### DuckDB-WASM version
-LoQE is pinned to DuckDB-WASM **1.4.x**; 1.5.x regressed Iceberg writes.
+SQL is pinned to DuckDB-WASM **1.4.x**; 1.5.x regressed Iceberg writes.
 
 ---
 
@@ -342,7 +342,7 @@ reporters/current.mjs   live "now-running test" marker for the dashboard
 specs/
   _data/                storage backends
   _fixtures/            auth + coverage fixtures
-  _utils/               login, warehouse, loqe, permissions, cedar, app helpers
+  _utils/               login, warehouse, sqlEngine, permissions, cedar, app helpers
   <area>/*.spec.ts      the journeys
 ```
 

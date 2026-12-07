@@ -1,17 +1,17 @@
 import { test, expect } from '../_fixtures/auth.fixture';
 import { ENABLED_BACKENDS } from '../_data/storage-backends';
 import { seedWarehouseWithNamespace } from '../_utils/warehouse';
-import { openLoqeAndAttach, createTableViaLoqe, loqeExec, setColumnDoc } from '../_utils/loqe';
+import { openSqlAndAttach, createTableViaSql, sqlExec, setColumnDoc } from '../_utils/sql';
 import { apiHeaders, warehouseIdOf } from '../_utils/grants';
 import { currentProject } from '../_utils/project';
 
-// LoQE = in-browser DuckDB-WASM SQL engine. Needs SharedArrayBuffer (cross-origin
+// SQL = in-browser DuckDB-WASM SQL engine. Needs SharedArrayBuffer (cross-origin
 // isolation). Probe: does the engine initialize headless? ("Ready" chip).
-test.describe('loqe @authn @authz @cedar', () => {
+test.describe('sqlEngine @authn @authz @cedar', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test('DuckDB-WASM engine initializes', async ({ bootstrappedPage: page }) => {
-    await page.goto('/ui/loqe');
+    await page.goto('/ui/sql');
     await page.waitForLoadState('domcontentloaded');
     // Init can take a while (WASM download + worker). "Ready" chip = initialized.
     await expect(page.getByText('Ready', { exact: true }).first()).toBeVisible({ timeout: 90000 });
@@ -23,7 +23,7 @@ test.describe('loqe @authn @authz @cedar', () => {
   // AWS) an STS-enabled warehouse — see _data/storage-backends.ts. Skipped if no
   // deep-flow backend is configured.
   const deep = ENABLED_BACKENDS.find((b) => b.deepFlows !== false);
-  test('create + query an Iceberg table via LoQE', async ({ bootstrappedPage: page }) => {
+  test('create + query an Iceberg table via SQL', async ({ bootstrappedPage: page }) => {
     test.skip(!deep, 'no browser-reachable storage backend with write CORS configured');
     test.setTimeout(180000);
 
@@ -34,19 +34,19 @@ test.describe('loqe @authn @authz @cedar', () => {
     // In served-UI (docker) the app is the image's embedded console at :8181 and the
     // silo bucket has wildcard CORS, so the allowed origin is the UI URL instead.
     const origin = new URL(page.url()).origin;
-    console.log(`### LoQE page origin: ${origin}`);
+    console.log(`### SQL page origin: ${origin}`);
     const expectedOrigin =
       process.env.SERVED_UI === '1'
         ? new URL(process.env.LK_UI_URL || 'http://localhost:8181').origin
         : 'http://localhost:3001';
     expect(origin, 'app must run on the CORS-allowed origin').toBe(expectedOrigin);
 
-    await openLoqeAndAttach(page, wh, ns);
-    await createTableViaLoqe(page, wh, ns, 'demo_tbl');
+    await openSqlAndAttach(page, wh, ns);
+    await createTableViaSql(page, wh, ns, 'demo_tbl');
   });
 
   // A quote inside a name is written twice in SQL: table `q"tbl` is `"q""tbl"`.
-  // LoQE must build and parse it that way end to end — CREATE, SELECT, and the
+  // SQL must build and parse it that way end to end — CREATE, SELECT, and the
   // "Field docs" lookup, which reads table names back out of the statement and
   // used to stop at the first quote (no docs, or another table's).
   test('table name with a quote: query and field docs', async ({ bootstrappedPage: page }) => {
@@ -58,27 +58,27 @@ test.describe('loqe @authn @authz @cedar', () => {
     const quoted = `"${wh}"."${ns}"."q""tbl"`;
     const doc = 'Doc of the quoted table';
 
-    await openLoqeAndAttach(page, wh, ns);
-    await loqeExec(page, `drop table if exists ${quoted};`);
-    const created = await loqeExec(page, `create table ${quoted} as select 1 as a;`);
+    await openSqlAndAttach(page, wh, ns);
+    await sqlExec(page, `drop table if exists ${quoted};`);
+    const created = await sqlExec(page, `create table ${quoted} as select 1 as a;`);
     expect(created.errored, created.errorText).toBe(false);
 
     const project = currentProject().id;
     await setColumnDoc(page, await apiHeaders(page, project), await warehouseIdOf(page, project, wh), ns, table, 'a', doc);
 
-    const read = await loqeExec(page, `select a from ${quoted};`);
+    const read = await sqlExec(page, `select a from ${quoted};`);
     expect(read.errored, read.errorText).toBe(false);
-    await expect(page.locator('.loqe-result-table').first()).toContainText('1', { timeout: 15000 });
+    await expect(page.locator('.sql-result-table').first()).toContainText('1', { timeout: 15000 });
 
     await page.getByRole('button', { name: /field docs/i }).click();
-    await expect(page.locator('.loqe-result-table .column-doc').first()).toHaveText(doc, { timeout: 30000 });
+    await expect(page.locator('.sql-result-table .column-doc').first()).toHaveText(doc, { timeout: 30000 });
   });
 
   // The editor behaves like other SQL editors (VAK-663), and each query tab keeps
   // its runs in a rail beside the editor. Plain SELECTs: no catalog needed.
   test('editor keys and the per-tab history rail', async ({ bootstrappedPage: page }) => {
     test.setTimeout(180_000);
-    await page.goto('/ui/loqe');
+    await page.goto('/ui/sql');
     await page.waitForLoadState('domcontentloaded');
     await expect(page.getByText('Ready', { exact: true }).first()).toBeVisible({ timeout: 90000 });
 
@@ -106,7 +106,7 @@ test.describe('loqe @authn @authz @cedar', () => {
     await test.step('2 · Cmd/Ctrl+Enter runs it, and the run lands in the rail', async () => {
       await page.keyboard.press('ControlOrMeta+Enter');
       await expect(spinner).toBeHidden({ timeout: 60000 });
-      await expect(page.locator('.loqe-result-table').first()).toContainText('42', { timeout: 15000 });
+      await expect(page.locator('.sql-result-table').first()).toContainText('42', { timeout: 15000 });
       await expect(runs).toHaveCount(1, { timeout: 10000 });
     });
 
@@ -164,7 +164,7 @@ test.describe('loqe @authn @authz @cedar', () => {
   // plan as it ran beside it, and the History view's run details show both.
   test('History view: a run with its profile and plan', async ({ bootstrappedPage: page }) => {
     test.setTimeout(180_000);
-    await page.goto('/ui/loqe');
+    await page.goto('/ui/sql');
     await expect(page.getByText('Ready', { exact: true }).first()).toBeVisible({ timeout: 90000 });
     const editor = page.locator('.cm-content').first();
 
@@ -175,7 +175,7 @@ test.describe('loqe @authn @authz @cedar', () => {
       await page.keyboard.type('SELECT a % 7 AS k, count(*) AS n FROM range(100000) t(a) GROUP BY 1');
       await page.keyboard.press('ControlOrMeta+Enter');
       await expect(page.getByText('Running query…')).toBeHidden({ timeout: 60000 });
-      await expect(page.locator('.loqe-result-table').first()).toContainText('14286', {
+      await expect(page.locator('.sql-result-table').first()).toContainText('14286', {
         timeout: 15000,
       });
     });
@@ -215,7 +215,7 @@ test.describe('loqe @authn @authz @cedar', () => {
   test('Esc cancels a running query even with focus outside the editor', async ({
     bootstrappedPage: page,
   }) => {
-    await page.goto('/ui/loqe');
+    await page.goto('/ui/sql');
     await expect(page.getByText('Ready', { exact: true }).first()).toBeVisible({ timeout: 90000 });
     const editor = page.locator('.cm-content').first();
     const spinner = page.getByText('Running query…');

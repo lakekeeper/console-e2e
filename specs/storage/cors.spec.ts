@@ -3,9 +3,9 @@ import { login } from '../_utils/auth';
 import { ENABLED_BACKENDS } from '../_data/storage-backends';
 import { applyProject } from '../_utils/project';
 import { seedWarehouseWithNamespace } from '../_utils/warehouse';
-import { openLoqeAndAttach, createTableViaLoqe, loqeExec } from '../_utils/loqe';
+import { openSqlAndAttach, createTableViaSql, sqlExec } from '../_utils/sql';
 
-// Storage CORS gate, demonstrated through the REAL LoQE query path (not a synthetic
+// Storage CORS gate, demonstrated through the REAL SQL query path (not a synthetic
 // fetch). The Lakekeeper catalog API is CORS-* so the object tree loads on ANY
 // origin — but reading table DATA (parquet/avro) is a direct browser→S3 request
 // that needs the bucket's CORS to allow the app's ORIGIN. The AWS bucket allows
@@ -20,7 +20,7 @@ test.describe('storage CORS @authn', () => {
 
   const deep = ENABLED_BACKENDS.find((b) => b.deepFlows !== false);
 
-  test('LoQE SELECT * works on :3001 but is CORS-blocked on :3002', async (
+  test('SQL SELECT * works on :3001 but is CORS-blocked on :3002', async (
     { bootstrappedPage: page, browser, project },
     testInfo,
   ) => {
@@ -28,20 +28,20 @@ test.describe('storage CORS @authn', () => {
     test.setTimeout(300000);
     const tbl = 'demo_tbl';
 
-    // Seed (idempotent — reuses the table the loqe test made in this combo).
+    // Seed (idempotent — reuses the table the sqlEngine test made in this combo).
     const { wh, ns } = await seedWarehouseWithNamespace(page, deep!);
-    await openLoqeAndAttach(page, wh, ns);
-    await createTableViaLoqe(page, wh, ns, tbl);
+    await openSqlAndAttach(page, wh, ns);
+    await createTableViaSql(page, wh, ns, tbl);
     const sql = `select * from "${wh}"."${ns}"."${tbl}";`;
 
     // :3001 — the allowed origin. SELECT * resolves and renders rows.
-    const ok = await loqeExec(page, sql);
+    const ok = await sqlExec(page, sql);
     await testInfo.attach('select-star-on-3001-ALLOWED', {
       body: await page.screenshot({ fullPage: false }),
       contentType: 'image/png',
     });
     expect(ok.errored, `SELECT * on :3001 should work (got: ${ok.errorText})`).toBeFalsy();
-    await expect(page.locator('.loqe-result-table').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.sql-result-table').first()).toBeVisible({ timeout: 15000 });
 
     // :3002 — a different origin. The tree still loads (catalog API is CORS-*), but
     // reading the table data from S3 is blocked → the in-app Query Error / CORS box.
@@ -56,8 +56,8 @@ test.describe('storage CORS @authn', () => {
     const p2 = await ctx.newPage();
     try {
       await login(p2); // peter on :3002 (OIDC client redirect '*')
-      await openLoqeAndAttach(p2, wh, ns); // tree loads via catalog API
-      const blocked = await loqeExec(p2, sql);
+      await openSqlAndAttach(p2, wh, ns); // tree loads via catalog API
+      const blocked = await sqlExec(p2, sql);
       await testInfo.attach('select-star-on-3002-CORS-ERROR', {
         body: await p2.screenshot({ fullPage: false }),
         contentType: 'image/png',
@@ -65,7 +65,7 @@ test.describe('storage CORS @authn', () => {
       // The data read must be BLOCKED on :3002, AND console-components must surface
       // its FRIENDLY "Configure CORS" guidance — not a raw DuckDB error. chromium
       // and firefox fail differently underneath (chromium: "HTTP Error … CORS";
-      // firefox: "Cannot read N bytes from memory buffer"), but LoQEEngine's
+      // firefox: "Cannot read N bytes from memory buffer"), but SqlEngine's
       // cross-browser detection now translates BOTH into the same actionable box.
       // This assertion guards that fix.
       console.log(`### :3002 SELECT * blocked with: ${blocked.errorText.replace(/\s+/g, ' ').slice(0, 160)}`);

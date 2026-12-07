@@ -5,7 +5,7 @@ import { createWarehouse, openWarehouse, addNamespace, warehouseName, refreshWar
 // End-to-end JOURNEY (ordered steps in ONE isolated test) — the realistic flow a
 // user does: create warehouse → see it in the nav → open it → add a namespace.
 // Each step shows as a numbered entry (with its own screenshot) in the HTML report.
-// (Creating/querying a TABLE lives in flows/loqe.spec.ts, not here.)
+// (Creating/querying a TABLE lives in flows/sql.spec.ts, not here.)
 //
 // One journey PER enabled storage backend (AWS always; Silo when
 // S3_LOCAL_ENABLE=1; R2/ADLS/OneLake/GCS when their creds are set).

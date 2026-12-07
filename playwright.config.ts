@@ -20,12 +20,12 @@ const port = process.env.APP_PORT || '5001';
 // configured via LAKEKEEPER__UI__* (no VITE_* needed). Set by `just test-matrix-docker`.
 const servedUI = process.env.SERVED_UI === '1';
 const baseURL = servedUI ? process.env.LK_UI_URL || 'http://localhost:8181' : `http://localhost:${port}`;
-// Second app origin for the storage CORS test (a real LoQE SELECT * from a
+// Second app origin for the storage CORS test (a real SQL SELECT * from a
 // non-allowed origin). The AWS bucket CORS allows :3001 but not :3002.
 const port2 = '3002';
 
 // Browser dimension (3D matrix). chromium runs EVERYTHING for the mode; firefox /
-// webkit run only the @smoke subset (cross-browser sanity) — the deep flows (LoQE
+// webkit run only the @smoke subset (cross-browser sanity) — the deep flows (SQL
 // DuckDB-WASM) are chromium-only. Default chromium.
 const browser = process.env.BROWSER || 'chromium';
 const browserDevice: Record<string, string> = {
@@ -83,7 +83,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.E2E_RETRIES ? Number(process.env.E2E_RETRIES) : 2, // absorb OIDC/token races
-  // Opt-in: E2E_WORKERS=3. Not per-CPU — the limit is memory, since each LoQE
+  // Opt-in: E2E_WORKERS=3. Not per-CPU — the limit is memory, since each SQL
   // spec loads DuckDB-WASM into its own browser on a 9GB VM. Default stays 1 so
   // the serial baseline is what runs unless asked otherwise.
   workers: Number(process.env.E2E_WORKERS || 1),
@@ -111,7 +111,7 @@ export default defineConfig({
           [
             'monocart-reporter',
             {
-              name: `LoQE E2E coverage — ${combo}`,
+              name: `SQL E2E coverage — ${combo}`,
               outputFile: path.resolve(dir, 'coverage', combo, 'index.html'),
               coverage: {
                 // raw V8 dumps too, so run.mjs can MERGE all chromium combos into
@@ -134,7 +134,7 @@ export default defineConfig({
   // webkit runs only the @smoke subset (Safari/WebKit DuckDB-WASM support is limited).
   // All three browsers run the FULL mode suite. webkit was @smoke-only because
   // DuckDB-WASM support in Safari/WebKit is limited; WEBKIT_SMOKE_ONLY=1 puts
-  // that back if its LoQE specs turn out to be unusable rather than merely slow.
+  // that back if its SQL specs turn out to be unusable rather than merely slow.
   grep: process.env.E2E_ALL
     ? undefined
     : browser === 'webkit' && process.env.WEBKIT_SMOKE_ONLY === '1'
@@ -174,7 +174,7 @@ export default defineConfig({
   webServer: servedUI ? [] : [
     {
       // dev:test hardcodes :5001 — pass the port explicitly so APP_PORT wins
-      // (e.g. :3001, which the AWS bucket's CORS allows for browser→S3 in LoQE).
+      // (e.g. :3001, which the AWS bucket's CORS allows for browser→S3 in SQL).
       // --strictPort: FAIL if the port is taken instead of silently bumping to
       // 3002+ (which would change the browser origin and break the bucket CORS).
       command: `npm run dev -- --port ${port} --strictPort`,
@@ -189,7 +189,7 @@ export default defineConfig({
       env: viteEnv,
     },
     // A SECOND app instance on :3002, only in authn mode — used by the storage CORS
-    // test to prove a real LoQE `SELECT *` works from :3001 (bucket CORS allows it)
+    // test to prove a real SQL `SELECT *` works from :3001 (bucket CORS allows it)
     // but is BLOCKED from :3002 (different origin → the in-app Query Error / CORS box).
     // Every browser, not just chromium/firefox: webkit used to run @smoke only,
     // so storage/cors.spec.ts never executed there and the second origin was

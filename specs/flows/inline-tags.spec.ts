@@ -193,7 +193,7 @@ test.describe('inline tags @authn @authz @cedar', () => {
 
   test('column tags are applied and removed on the Schema tab', async ({ bootstrappedPage: page }) => {
     // A table is created through the Create Table dialog (a server-side metadata
-    // write) — no LoQE, so no browser-reachable storage needed.
+    // write) — no SQL, so no browser-reachable storage needed.
     test.setTimeout(240000);
     const { wh, ns } = await seedWarehouseWithNamespace(page, backend);
     const columnTag = 'e2e.inline-column';

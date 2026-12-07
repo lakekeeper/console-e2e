@@ -13,7 +13,7 @@ import {
 // Properties are edited in place now: PropertiesEditToggle ("Edit" → "Done" /
 // "Cancel") swaps the read-only list for EntityPropertiesPanel inside the
 // Details tab, and the Settings dialog lost its Properties pane. Namespace and
-// table only — a view needs LoQE (browser-reachable storage) to exist at all,
+// table only — a view needs SQL (browser-reachable storage) to exist at all,
 // and its panel is the same component.
 //
 // Runs @noauth too: noauth brings up silo like every mode, and properties need
@@ -153,7 +153,7 @@ test.describe('inline properties @noauth @authn @authz @cedar', () => {
 
   test('table properties are edited in place on the Details tab', async ({ bootstrappedPage: page }) => {
     // The table is made with the Create Table dialog (a server-side metadata
-    // write), so any enabled backend will do — no LoQE, no browser CORS.
+    // write), so any enabled backend will do — no SQL, no browser CORS.
     test.setTimeout(240000);
     const { wh, ns } = await seedWarehouseWithNamespace(page, backend);
     const tbl = 'inline_props_tbl';
